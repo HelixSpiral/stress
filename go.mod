@@ -2,10 +2,7 @@ module github.com/HelixSpiral/stress
 
 go 1.23.1
 
-require (
-	github.com/golang/glog v1.2.3
-	k8s.io/apimachinery v0.32.0
-)
+require k8s.io/apimachinery v0.32.0
 
 require (
 	github.com/fxamacker/cbor/v2 v2.7.0 // indirect

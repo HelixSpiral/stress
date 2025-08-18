@@ -4,10 +4,10 @@ import (
 	"flag"
 	"io"
 	"io/ioutil"
+	"log/slog"
 	"os"
 	"time"
 
-	"github.com/golang/glog"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
@@ -19,28 +19,64 @@ var (
 	buffer              [][]byte
 )
 
+func init() {
+	logLevel := &slog.LevelVar{}
+	if logLevelEnv := os.Getenv("LOG_LEVEL"); logLevelEnv != "" {
+		switch logLevelEnv {
+		case "ERROR":
+			logLevel.Set(slog.LevelError)
+		case "WARN":
+			logLevel.Set(slog.LevelWarn)
+		case "INFO":
+			logLevel.Set(slog.LevelInfo)
+		case "DEBUG":
+			logLevel.Set(slog.LevelDebug)
+		default:
+			logLevel.Set(slog.LevelInfo)
+		}
+	}
+
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: logLevel,
+	}))
+
+	// Replace the default logger
+	slog.SetDefault(logger)
+}
+
 func main() {
 	flag.Parse()
+
 	total := resource.MustParse(*argMemTotal)
 	stepSize := resource.MustParse(*argMemStepSize)
-	glog.Infof("Allocating %q memory, in %q chunks, with a %v sleep between allocations", total.String(), stepSize.String(), *argMemSleepDuration)
+
+	slog.Info("Allocating memory", "total_memory", total.String(), "chunks", stepSize.String(), "duration_between_allocations", *argMemSleepDuration)
+	
 	burnCPU()
 	allocateMemory(total, stepSize)
-	glog.Infof("Allocated %q memory", total.String())
+	
+	slog.Info("Allocated memory", "total_memory", total.String())
+
 	select {}
 }
 
 func burnCPU() {
 	src, err := os.Open("/dev/zero")
 	if err != nil {
-		glog.Fatalf("failed to open /dev/zero")
+		slog.Error("failed to open /dev/zero", "error", err)
+
+		os.Exit(1)
 	}
+
 	for i := 0; i < *argCpus; i++ {
-		glog.Infof("Spawning a thread to consume CPU")
+		slog.Info("Spawning a thread to consume CPU")
+
 		go func() {
 			_, err := io.Copy(ioutil.Discard, src)
 			if err != nil {
-				glog.Fatalf("failed to copy from /dev/zero to /dev/null: %v", err)
+				slog.Error("failed to copy from /dev/zero to /dev/null", "error", err)
+
+				os.Exit(1)
 			}
 		}()
 	}
@@ -49,10 +85,13 @@ func burnCPU() {
 func allocateMemory(total, stepSize resource.Quantity) {
 	for i := int64(1); i*stepSize.Value() <= total.Value(); i++ {
 		newBuffer := make([]byte, stepSize.Value())
+
 		for i := range newBuffer {
 			newBuffer[i] = 0
 		}
+
 		buffer = append(buffer, newBuffer)
+
 		time.Sleep(*argMemSleepDuration)
 	}
 }
