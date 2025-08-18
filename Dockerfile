@@ -13,4 +13,4 @@ WORKDIR /app
 
 COPY --from=builder /app/stress .
 
-CMD ["./stress", "-logtostderr"]
+ENTRYPOINT ["./stress"]
