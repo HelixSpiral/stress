@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"io"
-	"io/ioutil"
 	"log/slog"
 	"os"
 	"time"
@@ -51,10 +50,10 @@ func main() {
 	stepSize := resource.MustParse(*argMemStepSize)
 
 	slog.Info("Allocating memory", "total_memory", total.String(), "chunks", stepSize.String(), "duration_between_allocations", *argMemSleepDuration)
-	
+
 	burnCPU()
 	allocateMemory(total, stepSize)
-	
+
 	slog.Info("Allocated memory", "total_memory", total.String())
 
 	select {}
@@ -72,7 +71,7 @@ func burnCPU() {
 		slog.Info("Spawning a thread to consume CPU")
 
 		go func() {
-			_, err := io.Copy(ioutil.Discard, src)
+			_, err := io.Copy(io.Discard, src)
 			if err != nil {
 				slog.Error("failed to copy from /dev/zero to /dev/null", "error", err)
 
